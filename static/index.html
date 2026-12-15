@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StudyPlan Builder</title>
+<style>
+ body{font-family:system-ui,sans-serif;max-width:760px;margin:30px auto;padding:0 16px;background:#f6f7fb;color:#222}
+ h1{margin-bottom:4px} .card{background:#fff;border-radius:12px;padding:18px;margin:14px 0;box-shadow:0 1px 4px #0001}
+ label{display:block;margin:10px 0 4px;font-weight:600} input,textarea{width:100%;padding:8px;box-sizing:border-box;border:1px solid #ccd;border-radius:8px}
+ button{background:#4f46e5;color:#fff;border:0;padding:10px 18px;border-radius:8px;font-size:15px;cursor:pointer;margin-top:14px}
+ button:disabled{opacity:.5} .week h3{margin:0 0 6px} .tag{display:inline-block;background:#eef;border-radius:20px;padding:2px 10px;margin:2px;font-size:13px}
+ details{margin-top:8px} .err{color:#b00020} li{margin:4px 0}
+</style></head><body>
+<h1>📚 StudyPlan Builder</h1>
+<p>Upload your course outline, pick your test date, get a weekly plan with practice questions.</p>
+<form id="f" class="card">
+ <label>Syllabus file (PDF or .txt)</label><input type="file" name="syllabus" accept=".pdf,.txt">
+ <label>...or paste the text</label><textarea name="text" rows="4"></textarea>
+ <label>Test date</label><input type="date" name="test_date" required>
+ <label>Study hours per week</label><input type="number" name="hours" value="8" min="1" max="60">
+ <button id="b">Generate plan</button><p id="msg"></p>
+</form>
+<div id="out"></div>
+<script>
+const f=document.getElementById('f'),out=document.getElementById('out'),msg=document.getElementById('msg'),b=document.getElementById('b');
+const done=JSON.parse(localStorage.getItem('done')||'{}');
+f.onsubmit=async e=>{
+  e.preventDefault(); b.disabled=true; msg.className=''; msg.textContent='Reading syllabus & building plan...'; out.innerHTML='';
+  try{
+    const r=await fetch('/api/plan',{method:'POST',body:new FormData(f)}); const d=await r.json();
+    if(!r.ok) throw new Error(d.error); msg.textContent=''; render(d);
+  }catch(err){msg.className='err';msg.textContent=err.message}
+  b.disabled=false;
+};
+function render(d){
+  out.innerHTML=`<h2>${d.course}</h2><p>Test: <b>${d.test_date}</b></p>`+d.plan.map(w=>`
+   <div class="card week"><h3>Week ${w.week} <small>(from ${w.start}, ~${w.hours}h)</small></h3>
+   ${w.topics.map(t=>`<span class="tag">${t}</span>`).join('')}
+   <details><summary>Practice questions (${w.questions.length})</summary><ul>
+   ${w.questions.map((q,i)=>{const id=`${w.week}-${i}`;
+     return `<li><label style="font-weight:400"><input type="checkbox" style="width:auto" ${done[id]?'checked':''} onchange="tick('${id}',this.checked)"> <i>${q.topic}:</i> ${q.q}</label></li>`}).join('')}
+   </ul></details></div>`).join('');
+}
+function tick(id,v){done[id]=v;localStorage.setItem('done',JSON.stringify(done))}
+</script></body></html>
